@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class ProveedorServiceImpl implements ProveedorService {
 
-    // Inyección de dependencias mediante constructor (Buenas prácticas recomendadas)
     private final ProveedorRepository proveedorRepository;
 
     public ProveedorServiceImpl(ProveedorRepository proveedorRepository) {
@@ -16,22 +15,28 @@ public class ProveedorServiceImpl implements ProveedorService {
 
     @Override
     public Proveedor registrarProveedor(Proveedor proveedor) {
-        // Regla de Negocio 1: Validar nombre obligatorio
+        // Validaciones base de campos vacíos
         if (proveedor.getNombre() == null || proveedor.getNombre().trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre del proveedor es obligatorio.");
         }
-        
-        // Regla de Negocio 2: Validar formato del correo de contacto básico
         if (proveedor.getContactoEmail() == null || !proveedor.getContactoEmail().contains("@")) {
             throw new IllegalArgumentException("El correo electrónico de contacto no es válido.");
         }
-
-        // Regla de Negocio 3: Validar marca distribuida obligatoria
-        if (proveedor.getMarcaDistribuidora() == null || proveedor.getMarcaDistribuidora().trim().isEmpty()) {
-            throw new IllegalArgumentException("La marca distribuidora asociada es obligatoria.");
+        if (proveedor.getTelefono() == null || proveedor.getTelefono().trim().isEmpty()) {
+            throw new IllegalArgumentException("El teléfono de contacto es obligatorio.");
+        }
+        
+        // 📌 CRITERIO HU-11: Evitar registros duplicados
+        if (proveedorRepository.existsByNombre(proveedor.getNombre())) {
+            throw new IllegalArgumentException("Error: Ya existe un proveedor registrado con el nombre: " + proveedor.getNombre());
         }
 
-        // Si pasa todas las validaciones, lo guardamos en la base de datos
+        // Validar tipo de procedencia solicitado por la HU
+        if (proveedor.getTipoProveedor() == null || 
+            (!proveedor.getTipoProveedor().equalsIgnoreCase("NACIONAL") && !proveedor.getTipoProveedor().equalsIgnoreCase("INTERNACIONAL"))) {
+            throw new IllegalArgumentException("El tipo de proveedor debe ser NACIONAL o INTERNACIONAL.");
+        }
+
         return proveedorRepository.save(proveedor);
     }
 
@@ -40,8 +45,6 @@ public class ProveedorServiceImpl implements ProveedorService {
         if (marca == null || marca.trim().isEmpty()) {
             throw new IllegalArgumentException("El nombre de la marca a buscar no puede estar vacío.");
         }
-        
-        // Buscamos en el repositorio. Si no existe, lanzamos una excepción controlada.
         return proveedorRepository.findByMarcaDistribuidora(marca)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró ningún proveedor asociado a la marca: " + marca));
     }

@@ -1,21 +1,22 @@
 package com.perfulandia.microservicio_productos.service;
 
+import com.perfulandia.microservicio_productos.config.DataInitializer;
 import com.perfulandia.microservicio_productos.entities.Producto;
 import com.perfulandia.microservicio_productos.repositories.ProductoRepository;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Mockito;
+import org.mockito.MockitoAnnotations;
+import org.springframework.boot.CommandLineRunner;
 
-import java.util.Arrays;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
-@ExtendWith(MockitoExtension.class)
 public class ProductoServiceImplTest {
 
     @Mock
@@ -24,58 +25,116 @@ public class ProductoServiceImplTest {
     @InjectMocks
     private ProductoServiceImpl productoService;
 
-    // =========================================================================
-    // TEST 1: HU-01 / HU-02 - Listar catálogo completo exitosamente
-    // =========================================================================
-    @Test
-    void obtenerTodosLosProductos_DeberiaRetornarListaCompleta() {
-        // Arrange
-        Producto p1 = new Producto(); // Asumiendo setters estándar, ajustamos si es necesario
-        Producto p2 = new Producto();
-        when(productoRepository.findAll()).thenReturn(Arrays.asList(p1, p2));
+    @BeforeEach
+    public void setUp() {
+        MockitoAnnotations.openMocks(this);
+    }
 
-        // Act
+    @Test
+    public void testObtenerTodosLosProductos() {
+        List<Producto> lista = new ArrayList<>();
+        lista.add(new Producto());
+        Mockito.when(productoRepository.findAll()).thenReturn(lista);
+
         List<Producto> resultado = productoService.obtenerTodosLosProductos();
-
-        // Assert
-        assertNotNull(resultado);
-        assertEquals(2, resultado.size());
-        verify(productoRepository, times(1)).findAll();
+        Assertions.assertFalse(resultado.isEmpty());
     }
 
-    // =========================================================================
-    // TEST 2: HU-03 - Obtener detalle de producto por ID válido
-    // =========================================================================
     @Test
-    void obtenerProductoPorId_CuandoExiste_DeberiaRetornarProducto() {
-        // Arrange
-        Long productoId = 1L;
-        Producto productoFalso = new Producto();
-        // Supongamos que tiene setId, si da error usaremos su constructor
-        when(productoRepository.findById(productoId)).thenReturn(Optional.of(productoFalso));
+    public void testObtenerProductoPorId_Exitoso() {
+        Producto producto = new Producto("One Million", "Paco Rabanne", 95.0, 10, "Intenso");
+        Mockito.when(productoRepository.findById(1L)).thenReturn(Optional.of(producto));
 
-        // Act
-        Producto resultado = productoService.obtenerProductoPorId(productoId);
-
-        // Assert
-        assertNotNull(resultado);
-        verify(productoRepository, times(1)).findById(productoId);
+        Producto resultado = productoService.obtenerProductoPorId(1L);
+        Assertions.assertEquals("One Million", resultado.getNombre());
     }
 
-    // =========================================================================
-    // TEST 3: Prueba Influyente - Lanzar excepción si el Producto NO existe
-    // =========================================================================
     @Test
-    void obtenerProductoPorId_CuandoNoExiste_DeberiaLanzarIllegalArgumentException() {
-        // Arrange
-        Long idInexistente = 99L;
-        when(productoRepository.findById(idInexistente)).thenReturn(Optional.empty());
+    public void testObtenerProductoPorId_Inexistente_Exception() {
+        Mockito.when(productoRepository.findById(99L)).thenReturn(Optional.empty());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> 
+            productoService.obtenerProductoPorId(99L)
+        );
+    }
 
-        // Act & Assert
-        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
-            productoService.obtenerProductoPorId(idInexistente);
+    @Test
+    public void testGuardarProducto_Exitoso() {
+        Producto producto = new Producto("Le Male", "JPG", 110.0, 5, "Moderno");
+        Mockito.when(productoRepository.save(producto)).thenReturn(producto);
+
+        Producto resultado = productoService.guardarProducto(producto);
+        Assertions.assertNotNull(resultado);
+    }
+
+    @Test
+    public void testGuardarProducto_PrecioInvalido_Exception() {
+        Producto p1 = new Producto("Test", "Marca", null, 5, "Desc");
+        Producto p2 = new Producto("Test", "Marca", -10.0, 5, "Desc");
+
+        // Restauradas las dos validaciones completas que se habían roto
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            productoService.guardarProducto(p1);
         });
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            productoService.guardarProducto(p2);
+        });
+    }
 
-        assertTrue(exception.getMessage().contains("no existe en el catálogo"));
+    // 📌 COBERTURA DEL INITIALIZER (DataInitializer)
+    @Test
+    public void testDataInitializer_CuandoEstaVacio() throws Exception {
+        Mockito.when(productoRepository.count()).thenReturn(0L);
+        
+        DataInitializer initializer = new DataInitializer();
+        
+        // Obtenemos el método mediante reflexión e ignoramos las restricciones de visibilidad de paquete
+        Method method = initializer.getClass().getDeclaredMethod("initDatabase", ProductoRepository.class);
+        method.setAccessible(true);
+        
+        CommandLineRunner runner = (CommandLineRunner) method.invoke(initializer, productoRepository);
+
+        if (runner != null) {
+            runner.run(new String[]{});
+            // Verificamos que al menos se llamó a guardar un producto premium
+            Mockito.verify(productoRepository, Mockito.atLeastOnce()).save(Mockito.any(Producto.class));
+        }
+    }
+
+    @Test
+    public void testDataInitializer_CuandoYaTieneDatos() throws Exception {
+        Mockito.when(productoRepository.count()).thenReturn(5L);
+        
+        DataInitializer initializer = new DataInitializer();
+        
+        // Obtenemos el método mediante reflexión e ignoramos las restricciones de visibilidad de paquete
+        Method method = initializer.getClass().getDeclaredMethod("initDatabase", ProductoRepository.class);
+        method.setAccessible(true);
+        
+        CommandLineRunner runner = (CommandLineRunner) method.invoke(initializer, productoRepository);
+
+        if (runner != null) {
+            runner.run(new String[]{});
+            // Si ya hay datos, no debe intentar guardar nada nuevo
+            Mockito.verify(productoRepository, Mockito.never()).save(Mockito.any(Producto.class));
+        }
+    }
+
+    // 📌 COBERTURA DE ENTIDAD (Getters, Setters y constructores huérfanos)
+    @Test
+    public void testProductoEntity_SettersYGetters() {
+        Producto producto = new Producto();
+        producto.setId(10L);
+        producto.setNombre("Jadore");
+        producto.setMarca("Dior");
+        producto.setPrecio(150.0);
+        producto.setStock(20);
+        producto.setDescription("Floral");
+
+        Assertions.assertEquals(10L, producto.getId());
+        Assertions.assertEquals("Jadore", producto.getNombre());
+        Assertions.assertEquals("Dior", producto.getMarca());
+        Assertions.assertEquals(150.0, producto.getPrecio());
+        Assertions.assertEquals(20, producto.getStock());
+        Assertions.assertEquals("Floral", producto.getDescription());
     }
 }

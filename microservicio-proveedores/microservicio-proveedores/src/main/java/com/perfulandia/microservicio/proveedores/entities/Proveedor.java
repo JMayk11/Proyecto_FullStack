@@ -17,19 +17,25 @@ public class Proveedor {
     private String contactoEmail;
 
     @Column(nullable = false)
-    private String marcaDistribuidora; // Ej: "Chanel", "Dior", "Paco Rabanne"
+    private String telefono; // <-- Campo añadido para datos de contacto completos
 
-    // Constructor vacío (Obligatorio para JPA)
+    @Column(nullable = false)
+    private String marcaDistribuidora;
+
+    @Column(nullable = false)
+    private String tipoProveedor; // <-- "NACIONAL" o "INTERNACIONAL" según HU-11
+
     public Proveedor() {}
 
-    // Constructor con parámetros (Útil para crear instancias rápido en código y pruebas)
-    public Proveedor(String nombre, String contactoEmail, String marcaDistribuidora) {
+    public Proveedor(String nombre, String contactoEmail, String telefono, String marcaDistribuidora, String tipoProveedor) {
         this.nombre = nombre;
         this.contactoEmail = contactoEmail;
+        this.telefono = telefono;
         this.marcaDistribuidora = marcaDistribuidora;
+        this.tipoProveedor = tipoProveedor;
     }
 
-    // Getters y Setters (Para que Spring pueda leer y modificar los atributos)
+    // Getters y Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -39,6 +45,12 @@ public class Proveedor {
     public String getContactoEmail() { return contactoEmail; }
     public void setContactoEmail(String contactoEmail) { this.contactoEmail = contactoEmail; }
 
+    public String getTelefono() { return telefono; }
+    public void setTelefono(String telefono) { this.telefono = telefono; }
+
     public String getMarcaDistribuidora() { return marcaDistribuidora; }
     public void setMarcaDistribuidora(String marcaDistribuidora) { this.marcaDistribuidora = marcaDistribuidora; }
+
+    public String getTipoProveedor() { return tipoProveedor; }
+    public void setTipoProveedor(String tipoProveedor) { this.tipoProveedor = tipoProveedor; }
 }

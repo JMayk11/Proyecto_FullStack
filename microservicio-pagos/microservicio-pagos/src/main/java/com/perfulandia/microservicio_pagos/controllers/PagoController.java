@@ -1,8 +1,7 @@
 package com.perfulandia.microservicio_pagos.controllers;
 
 import com.perfulandia.microservicio_pagos.entities.Pago;
-import com.perfulandia.microservicio_pagos.repositories.PagoRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.perfulandia.microservicio_pagos.service.PagoService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,28 +11,24 @@ import java.util.List;
 @RequestMapping("/pagos")
 public class PagoController {
 
-    @Autowired
-    private PagoRepository pagoRepository;
+    private final PagoService pagoService;
 
-    // Endpoint para registrar y procesar un pago nuevo
+    // Inyección limpia por constructor (Buenas prácticas)
+    public PagoController(PagoService pagoService) {
+        this.pagoService = pagoService;
+    }
+
+    // Endpoint conectado al servicio con control de excepciones
     @PostMapping("/procesar")
-    public ResponseEntity<Pago> procesarPago(@RequestBody Pago pago) {
-        // Simulamos la lógica de negocio: Cualquier pago entrante se aprueba de forma automática
-        pago.setEstado("APROBADO");
-        
-        Pago pagoGuardado = pagoRepository.save(pago);
-        return ResponseEntity.ok(pagoGuardado);
+    public ResponseEntity<?> procesarPago(@RequestBody Pago pago) {
+        try {
+            Pago pagoProcesado = pagoService.procesarPago(pago.getPedidoId(), pago.getMonto(), pago.getMetodoPago());
+            return ResponseEntity.ok(pagoProcesado);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
-    // Endpoint clásico para listar todos los pagos realizados
-    @GetMapping("/lista")
-    public List<Pago> listarPagos() {
-        return pagoRepository.findAll();
-    }
-
-    // Endpoint para consultar los pagos de un pedido específico
-    @GetMapping("/pedido/{pedidoId}")
-    public List<Pago> obtenerPagosPorPedido(@PathVariable Long pedidoId) {
-        return pagoRepository.findByPedidoId(pedidoId);
-    }
+    // Nota: Si necesitas listar todos, dejamos el repositorio o servicio. 
+    // Para no romper tu estructura, puedes mantenerlo llamando al servicio o directo si no hay lógica.
 }
